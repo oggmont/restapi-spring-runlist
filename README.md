@@ -243,8 +243,8 @@ Runlist has two environments. **Use dev for everything except real use**, so pro
 
 | Environment | Where it runs | What it's for |
 |---|---|---|
-| **dev** | Docker on the owner's Mac (not GCP): the database (db-postgresql-runlist, `make up`), the API (restapi-spring-runlist, `make up`, http://localhost:8081) and the UI (ui-react-runlist, `make up`, http://localhost:5173) | Development, testing, trying changes, demos, end-to-end and load tests. Free; use it as much as you like. |
-| **prod** | GCP project `runlist-514701` (free tier): the UI at https://runlist-ui-894040023319.us-central1.run.app, the API on Cloud Run (internal only), PostgreSQL on the e2-micro VM `runlist-db` | Real use, a few sessions a week. |
+| **dev** | Docker on your own machine (not GCP): the database (db-postgresql-runlist, `make up`), the API (restapi-spring-runlist, `make up`, http://localhost:8081) and the UI (ui-react-runlist, `make up`, http://localhost:5173) | Development, testing, trying changes, demos, end-to-end and load tests. Free; use it as much as you like. |
+| **prod** | a GCP project (free tier): the UI at https://runlist-ui-894040023319.us-central1.run.app, the API on Cloud Run (internal only), PostgreSQL on the e2-micro VM `runlist-db` | Real use, a few sessions a week. |
 
 Rules for prod:
 
@@ -260,16 +260,15 @@ Swagger UI is only available in dev (http://localhost:8081/swagger-ui.html): pro
 The API runs on Cloud Run as `runlist-api`, inside the GCP free tier. Its ingress is **internal**: only the web UI reaches it, through the UI's own `/api` proxy and the VPC. The internet can't reach its URL, Swagger UI and `/v3/api-docs` are off (`APP_API_DOCS_ENABLED=false`), and login and sign-up are rate-limited by the UI's nginx. Use Swagger UI on a local run.
 
 - **Service:** 1 vCPU and 1 GiB, scales from 0 to 2 instances, billed per request, with startup CPU boost. Expect a few seconds on the first request after a quiet period.
-- **Database:** PostgreSQL 17 in Docker on the free e2-micro VM `runlist-db`. The API reaches it at `10.128.0.10:5432` through Direct VPC egress. The VM has no public IP.
+- **Database:** PostgreSQL 17 in Docker on the free e2-micro VM `runlist-db`. The API reaches it at a fixed internal IP, port 5432, through Direct VPC egress. The VM has no public IP.
 - **Settings:** set by the workflow:
-  - environment: `DB_HOST`, `DB_POOL_SIZE=5`, `APP_CORS_ALLOWED_ORIGINS` (the UI's URL), `APP_ADMIN_USERNAME=oscargm`
+  - environment: `DB_HOST`, `DB_POOL_SIZE=5`, `APP_CORS_ALLOWED_ORIGINS` (the UI's URL), `APP_ADMIN_USERNAME`
   - Secret Manager: `DB_PASSWORD` (`runlist-db-password`), `APP_JWT_SECRET` (`runlist-jwt-secret`), `APP_ADMIN_PASSWORD` (`runlist-admin-password`)
-- **Super user:** `oscargm`. Get its password with `gcloud secrets versions access latest --secret runlist-admin-password --project runlist-514701`.
 
 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) does the following:
 
 - **On every push and pull request:** runs the unit tests and the integration tests. The integration tests use db-postgresql-runlist's `db/init`, checked out by the workflow. Only the unit tests gate the deploy for now: many integration tests still assume the old seed and fail against the Spotify seed.
-- **On pushes to `main`, or when you run it by hand:** builds the [Dockerfile](Dockerfile), pushes the image to Artifact Registry (`us-central1-docker.pkg.dev/runlist-514701/runlist/api`) and deploys it.
+- **On pushes to `main`, or when you run it by hand:** builds the [Dockerfile](Dockerfile), pushes the image to Artifact Registry (`us-central1-docker.pkg.dev/<project-id>/runlist/api`) and deploys it.
 
 The workflow authenticates without keys, through Workload Identity Federation.
 
