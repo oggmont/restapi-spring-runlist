@@ -60,9 +60,11 @@ class AuthController {
 	}
 
 	/**
-	 * @param refreshToken a refresh token from login or a previous refresh
+	 * @param refreshToken a refresh token from login or a previous refresh. The limit only
+	 * guards against huge bodies: any string that isn't a live token, long ones included
+	 * (an access token sent by mistake), is an invalid grant (401), not a validation error.
 	 */
-	record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {
+	record RefreshRequest(@NotBlank @Size(max = 4096) String refreshToken) {
 	}
 
 }

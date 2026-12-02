@@ -8,8 +8,9 @@ package com.oggmont.music.auth;
  * @param tokenType always {@code Bearer}
  * @param expiresIn seconds until the access token expires
  * @param refreshToken opaque token for {@code POST /auth/refresh}; single use
- * @param refreshTokenExpiresIn seconds until the refresh token expires
+ * @param refreshExpiresIn seconds until the refresh token expires ({@code refresh_expires_in},
+ * as API-Design.md names it)
  */
 public record TokenResponse(String accessToken, String tokenType, long expiresIn, String refreshToken,
-		long refreshTokenExpiresIn) {
+		long refreshExpiresIn) {
 }

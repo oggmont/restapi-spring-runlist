@@ -1,10 +1,13 @@
 package com.oggmont.music.config;
 
+import com.oggmont.music.common.error.ApiCorsProcessor;
 import com.oggmont.music.common.error.SecurityErrorHandlers;
 import java.time.Duration;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -24,6 +27,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Stateless bearer-token security.
@@ -35,6 +40,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 class SecurityConfig {
+
+	/**
+	 * Reads under the public paths below that still need a token: the collaborator list is
+	 * for the owner and collaborators only, so without a token it's 401, not a 403 or 404.
+	 */
+	private static final String[] SIGNED_IN_GETS = { api("/playlists/*/collaborators") };
 
 	/** Public reads, under {@code /api/{version}}. */
 	private static final String[] PUBLIC_GETS = { api("/users/*"), api("/users/*/**"), api("/playlists/**"),
@@ -62,6 +73,8 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
 				.permitAll()
+				.requestMatchers(HttpMethod.GET, SIGNED_IN_GETS)
+				.authenticated()
 				.requestMatchers(HttpMethod.GET, PUBLIC_GETS)
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, PUBLIC_POSTS)
@@ -109,6 +122,25 @@ class SecurityConfig {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/api/**", cors);
 		return source;
+	}
+
+	/**
+	 * Spring Security's {@code .cors()} uses a bean named {@code corsFilter} when there is
+	 * one: this one answers refused requests with the error envelope ({@link ApiCorsProcessor}).
+	 */
+	@Bean
+	CorsFilter corsFilter(@Qualifier("corsConfigurationSource") CorsConfigurationSource source, JsonMapper jsonMapper) {
+		CorsFilter filter = new CorsFilter(source);
+		filter.setCorsProcessor(new ApiCorsProcessor(jsonMapper));
+		return filter;
+	}
+
+	/** It runs inside the security filter chain only, not a second time as a servlet filter. */
+	@Bean
+	FilterRegistrationBean<CorsFilter> corsFilterRegistration(CorsFilter corsFilter) {
+		FilterRegistrationBean<CorsFilter> registration = new FilterRegistrationBean<>(corsFilter);
+		registration.setEnabled(false);
+		return registration;
 	}
 
 	private static String api(String path) {

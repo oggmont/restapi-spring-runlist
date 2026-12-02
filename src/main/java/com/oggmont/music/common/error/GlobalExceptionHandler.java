@@ -99,9 +99,25 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ResponseEntity.internalServerError().body(ApiError.of(ErrorCodes.INTERNAL_ERROR, SERVER_ERROR_MESSAGE));
 	}
 
+	/**
+	 * A value of the wrong type in a query object ({@code ?limit=abc} on a {@code PageParams})
+	 * is a malformed request (400), as it is for a plain {@code @RequestParam}; values of
+	 * the right type that break a rule stay {@code validation_failed} (422).
+	 */
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers,
 			HttpStatusCode status, WebRequest request) {
+		FieldError mismatch = ex.getBindingResult()
+			.getFieldErrors()
+			.stream()
+			.filter(FieldError::isBindingFailure)
+			.findFirst()
+			.orElse(null);
+		if (mismatch != null) {
+			String value = abbreviate(String.valueOf(mismatch.getRejectedValue()));
+			return error(HttpStatus.BAD_REQUEST, ErrorCodes.BAD_REQUEST,
+					"Invalid value '" + value + "' for '" + fieldName(mismatch.getField()) + "'.", headers, ex, request);
+		}
 		return validationFailed(fieldDetails(ex.getBindingResult()), headers, ex, request);
 	}
 

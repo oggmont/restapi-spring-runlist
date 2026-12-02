@@ -8,6 +8,7 @@ import com.oggmont.music.common.error.ApiException;
 import com.oggmont.music.common.jdbc.ColumnChanges;
 import com.oggmont.music.common.web.PartialUpdate;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -80,6 +81,7 @@ class AdminCatalogService {
 	AlbumRepository.AlbumDetail createAlbum(AdminRequests.CreateAlbumRequest request) {
 		List<AdminRequests.AlbumGenreInput> genres = (request.genres() != null) ? request.genres() : List.of();
 		requireOnePrimary(genres);
+		requireMatchingYear(request.releaseDate(), request.releaseYear());
 		Integer albumId = this.transactions.execute((status) -> {
 			int id = this.catalog.insertAlbum(request);
 			for (int i = 0; i < request.artists().size(); i++) {
@@ -128,12 +130,28 @@ class AdminCatalogService {
 		}
 	}
 
+	/** None is {@code primary_genre_required}; two or more is {@code multiple_primary_genres}. */
 	private static void requireOnePrimary(List<AdminRequests.AlbumGenreInput> genres) {
 		long primaries = genres.stream().filter(AdminRequests.AlbumGenreInput::isPrimary).count();
-		if (!genres.isEmpty() && primaries != 1) {
-			throw ApiException.unprocessable("primary_genre_required",
-					"An album with genres has exactly one primary genre (is_primary: true); got " + primaries + ".",
-					"genres");
+		if (genres.isEmpty() || primaries == 1) {
+			return;
+		}
+		String message = "An album with genres has exactly one primary genre (is_primary: true); got " + primaries
+				+ ".";
+		throw ApiException.unprocessable((primaries == 0) ? "primary_genre_required" : "multiple_primary_genres",
+				message, "genres");
+	}
+
+	/**
+	 * The database derives {@code release_year} from {@code release_date} (trigger
+	 * {@code album_set_release_year}), so a year that contradicts the date would be
+	 * silently replaced. Refuse it instead, with the code of {@code album_release_year_check}.
+	 */
+	private static void requireMatchingYear(@Nullable LocalDate releaseDate, @Nullable Integer releaseYear) {
+		if (releaseDate != null && releaseYear != null && releaseYear != releaseDate.getYear()) {
+			throw ApiException.unprocessable("invalid_release_year",
+					"release_year (" + releaseYear + ") must match the year of release_date (" + releaseDate + ").",
+					"release_year");
 		}
 	}
 

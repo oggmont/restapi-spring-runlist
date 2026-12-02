@@ -95,7 +95,7 @@ class FollowController {
 	}
 
 	@GetMapping("/me/following/playlists")
-	@Operation(summary = "Your favorites (followed playlists, at most 5): newest first, or A-Z with sort=name")
+	@Operation(summary = "Your favorites (followed playlists, at most 5): oldest first, or A-Z with sort=name")
 	Page<FollowRepository.FollowedPlaylist> followedPlaylists(@CurrentUser Caller caller,
 			@RequestParam(defaultValue = "followed_at") String sort, @Valid PageParams page) {
 		return this.follows.followedPlaylists(caller.userId(), sort(sort, "followed_at"), page);

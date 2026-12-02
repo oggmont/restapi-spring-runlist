@@ -190,7 +190,7 @@ class FollowRepository {
 				FROM page
 				JOIN playlist_summary ps ON ps.playlist_id = page.playlist_id
 				ORDER BY page.n
-				""".formatted(sort.newestFirst, PlaylistSql.SUMMARY_COLUMNS))
+				""".formatted(sort.pageOrderBy, PlaylistSql.SUMMARY_COLUMNS))
 			.param("me", me)
 			.param("limit", page.resolvedLimit())
 			.param("offset", page.resolvedOffset())
@@ -244,16 +244,18 @@ class FollowRepository {
 		/** A-Z, ignoring accents and case. */
 		NAME("f_search_key(ps.name), f.playlist_id", "f_search_key(p.name), f.playlist_id"),
 
-		/** By when they were added: oldest first on profiles, newest first on {@code /me/following/playlists}. */
-		FOLLOWED_AT("f.followed_at, f.playlist_id", "f.followed_at DESC, f.playlist_id");
+		/** By when they were added, oldest first, on profiles and on {@code /me/following/playlists} alike. */
+		FOLLOWED_AT("f.followed_at, f.playlist_id", "f.followed_at, f.playlist_id");
 
+		/** Over {@code playlist_follow f} and {@code playlist_summary ps}. */
 		final String orderBy;
 
-		final String newestFirst;
+		/** The same order over {@code playlist_follow f} and {@code playlist p}, for paging. */
+		final String pageOrderBy;
 
-		FavoriteSort(String orderBy, String newestFirst) {
+		FavoriteSort(String orderBy, String pageOrderBy) {
 			this.orderBy = orderBy;
-			this.newestFirst = newestFirst;
+			this.pageOrderBy = pageOrderBy;
 		}
 
 	}
